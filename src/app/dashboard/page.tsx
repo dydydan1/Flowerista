@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { field, secondaryButton } from "@/components/ui";
+import { field, primaryButton, secondaryButton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import {
   countPending,
@@ -62,7 +62,12 @@ export default async function CardsPage({ searchParams }: PageProps<"/dashboard"
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Cards</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Cards</h1>
+        <Link href="/dashboard/cards/new" className={primaryButton}>
+          New card
+        </Link>
+      </div>
 
       <form action="/dashboard" role="search" className="mt-5 flex items-end gap-2">
         {status && <input type="hidden" name="status" value={status} />}
@@ -120,7 +125,12 @@ export default async function CardsPage({ searchParams }: PageProps<"/dashboard"
               className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0">
-                <p className="font-medium break-words">{card.orderReference}</p>
+                <Link
+                  href={`/dashboard/cards/${card.id}`}
+                  className="font-medium break-words underline-offset-4 hover:underline"
+                >
+                  {card.orderReference}
+                </Link>
                 <p className="text-sm break-words text-stone-600">
                   {card.recipientName ? `For ${card.recipientName}` : "No recipient yet"}
                   {card.occasion && `, ${OCCASION_LABELS[card.occasion]}`}

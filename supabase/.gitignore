@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# SQL saved from local Studio; can hold personal details
+snippets
