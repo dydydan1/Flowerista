@@ -1,83 +1,33 @@
 // Checks the real access rules against the local Supabase stack (npm run db:start).
-import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-
-const status = JSON.parse(
-  execSync("npx supabase status -o json", { stdio: ["ignore", "pipe", "ignore"] }).toString(),
-);
-const url: string = status.API_URL;
-if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
-  throw new Error("These tests write data, so they only run against local Supabase");
-}
-
-const options = { auth: { persistSession: false, autoRefreshToken: false } };
-const service = createClient(url, status.SECRET_KEY, options);
-const anon = createClient(url, status.PUBLISHABLE_KEY, options);
+import {
+  anon,
+  cleanUp,
+  complete,
+  newCard,
+  newVersion,
+  run,
+  service,
+  signedIn,
+} from "./local-supabase";
 
 const tables = ["profiles", "cards", "card_versions", "message_suggestions", "brand_settings"];
-const run = randomUUID();
-const userIds: string[] = [];
 let staff: SupabaseClient;
 let outsider: SupabaseClient;
 let staffId: string;
+let outsiderId: string;
 let cardId: string;
 
-const complete = {
-  recipient_name: "Ana",
-  message: "Happy birthday 🌷\nLove, Ben",
-  occasion: "birthday",
-  template_id: "t",
-  font_id: "f",
-  consent_at: new Date().toISOString(),
-  submitted_at: new Date().toISOString(),
-};
-
-async function signedIn(name: string) {
-  const email = `${name}-${run}@example.test`;
-  const password = randomUUID();
-  const { data, error } = await service.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
-  if (error) throw error;
-  userIds.push(data.user.id);
-  const client = createClient(url, status.PUBLISHABLE_KEY, options);
-  const signIn = await client.auth.signInWithPassword({ email, password });
-  if (signIn.error) throw signIn.error;
-  return { client, id: data.user.id };
-}
-
-async function newCard(suffix: string) {
-  const { data, error } = await service
-    .from("cards")
-    .insert({ order_reference: `${suffix}-${run}` })
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
-}
-
 beforeAll(async () => {
-  const member = await signedIn("staff");
-  staff = member.client;
-  staffId = member.id;
-  outsider = (await signedIn("outsider")).client;
-  const { error } = await service.from("profiles").insert({ id: staffId, display_name: "Test" });
-  if (error) throw error;
+  ({ client: staff, id: staffId } = await signedIn("staff", { staff: true }));
+  ({ client: outsider, id: outsiderId } = await signedIn("outsider"));
   cardId = (await newCard("main")).id;
-  const version = await service
-    .from("card_versions")
-    .insert({ card_id: cardId, version_no: 1, review_state: "pending", ...complete });
-  if (version.error) throw version.error;
+  await newVersion(cardId, { review_state: "pending" });
 });
 
-afterAll(async () => {
-  await service.from("cards").delete().like("order_reference", `%${run}`);
-  for (const id of userIds) await service.auth.admin.deleteUser(id);
-});
+afterAll(cleanUp);
 
 describe("who can read", () => {
   test.each(tables)("signed-out visitors are refused on %s", async (table) => {
@@ -111,7 +61,7 @@ describe("who can write", () => {
   test("a non-staff user cannot make themselves staff", async () => {
     const { error } = await outsider
       .from("profiles")
-      .insert({ id: userIds[1], display_name: "Intruder" });
+      .insert({ id: outsiderId, display_name: "Intruder" });
     expect(error?.code).toBe("42501");
   });
 
@@ -133,8 +83,8 @@ describe("who can write", () => {
         .eq("id", true)
         .select();
 
-    expect((await change(outsider, userIds[1])).data).toEqual([]);
-    expect((await change(staff, userIds[1])).error?.code).toBe("42501");
+    expect((await change(outsider, outsiderId)).data).toEqual([]);
+    expect((await change(staff, outsiderId)).error?.code).toBe("42501");
     expect((await change(staff, staffId)).data).toHaveLength(1);
   });
 });

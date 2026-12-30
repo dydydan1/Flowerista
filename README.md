@@ -36,7 +36,7 @@ To remove access, delete that `profiles` row.
 | --- | --- |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Route types and TypeScript |
-| `npm test` | Access rules and card integrity, against local Supabase |
+| `npm test` | Access rules, card list and brand settings, against local Supabase |
 | `npm run build` | Production build |
 
 `npm run db:reset` rebuilds the local database from the migrations and deletes all local data.
