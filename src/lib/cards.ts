@@ -22,6 +22,13 @@ export const OCCASION_LABELS = {
 export type CardStatus = keyof typeof STATUS_LABELS;
 export type Occasion = keyof typeof OCCASION_LABELS;
 
+const dateTime = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Manila",
+});
+export const formatDateTime = (value: string) => dateTime.format(new Date(value));
+
 type CardRow = {
   id: string;
   order_reference: string;

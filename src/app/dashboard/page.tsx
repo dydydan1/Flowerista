@@ -4,6 +4,7 @@ import { field, primaryButton, secondaryButton } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import {
   countPending,
+  formatDateTime,
   listCards,
   OCCASION_LABELS,
   parseStatus,
@@ -25,12 +26,6 @@ const STATUS_COLORS: Record<CardStatus, string> = {
 };
 
 const badge = "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium";
-
-const dateFormat = new Intl.DateTimeFormat("en-PH", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Manila",
-});
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -144,7 +139,7 @@ export default async function CardsPage({ searchParams }: PageProps<"/dashboard"
                   {STATUS_LABELS[card.status]}
                 </span>
                 <time dateTime={card.updatedAt} className="text-sm text-stone-600">
-                  {dateFormat.format(new Date(card.updatedAt))}
+                  {formatDateTime(card.updatedAt)}
                 </time>
               </div>
             </li>

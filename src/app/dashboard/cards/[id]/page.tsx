@@ -7,9 +7,11 @@ import { CardView } from "@/components/card-view";
 import { requireStaff } from "@/lib/auth";
 import { toContentValues } from "@/lib/card-content";
 import { STATUS_LABELS, type CardStatus } from "@/lib/cards";
+import { cardUrl } from "@/lib/site-url";
 import { listSuggestions } from "@/lib/suggestions";
 import { createClient } from "@/lib/supabase/server";
 import { saveDraft, submitCard } from "../actions";
+import { CardQr } from "./card-qr";
 import { FormLink } from "./form-link";
 import { Review, StatusSteps, type ReviewVersion } from "./review";
 
@@ -25,6 +27,7 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
     .from("cards")
     .select(
       `id, order_reference, customer_contact, status, deactivated_at, form_token_hash,
+      public_slug, scan_count, last_scanned_at,
       versions:card_versions!card_versions_card_id_fkey(id, version_no, review_state, rejection_note,
         recipient_name, sender_name, message, occasion, occasion_date, template_id, font_id,
         consent_at, updated_at)`,
@@ -96,7 +99,16 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
         </>
       ) : (
         <>
-          {live && <StatusSteps cardId={card.id} status={status} />}
+          {live && (
+            <>
+              <CardQr
+                url={cardUrl(card.public_slug)}
+                scanCount={card.scan_count}
+                lastScannedAt={card.last_scanned_at}
+              />
+              <StatusSteps cardId={card.id} status={status} />
+            </>
+          )}
           <Review
             key={shown?.id} // A new version starts with the editor and note closed.
             waiting={waiting}

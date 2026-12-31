@@ -30,13 +30,19 @@ To remove access, delete that `profiles` row.
 `supabase/config.jsonc` only configures the local stack. On the hosted project, turn off
 "Allow new users to sign up" in the Auth settings.
 
+## QR codes
+
+Each QR code opens `/c/<slug>` at the site's address: `SITE_URL` if set, else the Vercel project's
+production address, else `http://localhost:3000`. Printed codes keep that address forever, so
+never rename the Vercel project or change `SITE_URL` after the first print.
+
 ## Checks
 
 | Command | What it does |
 | --- | --- |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Route types and TypeScript |
-| `npm test` | Access rules, card list, drafts, form links and review, against local Supabase |
+| `npm test` | Access rules, card list, drafts, form links, review and public cards, against local Supabase |
 | `npm run build` | Production build |
 
 After pulling a new migration, run `npx supabase migration up`. It keeps your local data.
