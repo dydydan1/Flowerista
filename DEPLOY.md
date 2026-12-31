@@ -36,7 +36,11 @@ You can set up and test on the free plans first, then upgrade before printing fo
 In Supabase, open Authentication and its sign-in settings:
 
 - Turn off **Allow new users to sign up**.
-- Set the minimum password length to 10 or more.
+- Set the minimum password length to 12 or more.
+- Turn on the setting that asks for a recent sign-in before a password change.
+- On a paid plan, turn on leaked password protection.
+
+`supabase/config.jsonc` sets the first three for the local database only.
 
 ## 3. Add the staff accounts
 
@@ -62,7 +66,17 @@ is not copied. Each person gets their own account.
 `SITE_URL` keeps the QR address the same even if you add another domain later. After the first
 print, never change it, never rename the Vercel project, and never remove that domain.
 
-## 5. Check it before the first real order
+## 5. Limit repeated requests
+
+In Vercel, open the project's Firewall and add a rate limiting rule, counted by IP address:
+
+- Method is `POST`, and the path is one of `/login`, `/form`, `/edit`.
+- 20 requests in 60 seconds, then block with "429 Too Many Requests".
+
+This slows down password guessing and form spam. Watch the first days: people on the same Wi-Fi
+share one address, so raise the number if real customers are blocked.
+
+## 6. Check it before the first real order
 
 Sign in at `/login`, fill in the brand name and Facebook or Instagram link in Settings, then:
 
@@ -75,6 +89,7 @@ Sign in at `/login`, fill in the brand name and Facebook or Instagram link in Se
 - [ ] Scan again: the same sticker must show the new message.
 - [ ] Deactivate the card and scan: it must say "Card unavailable". Then reactivate it.
 - [ ] Open `/dashboard` in a private window: it must ask you to sign in.
+- [ ] Sign out, then press Back and reload: it must ask you to sign in.
 - [ ] In the Supabase SQL editor, run `select jobname, active from cron.job;`. It must list
       `delete-old-drafts`.
 

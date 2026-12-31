@@ -25,7 +25,15 @@ Public sign-up is off. An account has no access until it also has a `profiles` r
    select id, 'Staff name' from auth.users where email = 'staff@example.com';
    ```
 
-To remove access, delete that `profiles` row.
+To remove access, delete that `profiles` row. It works on the next request. If a device is lost,
+change that person's password and run this to sign them out everywhere:
+
+```sql
+delete from auth.sessions
+where user_id = (select id from auth.users where email = 'staff@example.com');
+```
+
+Staff sign in again after 7 days. The limit is in `private.is_staff()`.
 
 `supabase/config.jsonc` only configures the local stack. On the hosted project, turn off
 "Allow new users to sign up" in the Auth settings.

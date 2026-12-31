@@ -11,6 +11,7 @@ const PORT = 3199;
 const site = `http://localhost:${PORT}`;
 let server: ChildProcess;
 let staff: SupabaseClient;
+let staffLogin: { email: string; password: string };
 let staffCookies: string;
 let outsiderCookies: string;
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
     env: { ...process.env, NODE_ENV: "production", SITE_URL: "https://cards.example.com" },
     stdio: "ignore",
   });
-  ({ client: staff } = await signedIn("staff", { staff: true }));
+  ({ client: staff, ...staffLogin } = await signedIn("staff", { staff: true }));
   staffCookies = await cookiesOf(staff);
   outsiderCookies = await cookiesOf((await signedIn("outsider")).client);
   await vi.waitFor(() => fetch(site + "/form"), { timeout: 40_000, interval: 300 });
@@ -164,4 +165,58 @@ test("a wrong card link looks the same as a deactivated one, and private forms a
   expect(await wrong.text()).toContain("Card unavailable");
   for (const path of ["/form", "/edit"])
     expect(await (await get(path)).text()).toContain('name="robots" content="noindex, nofollow"');
+});
+
+/** Submits the sign-in form the way a browser without JavaScript does. */
+async function signIn(email: string, password: string) {
+  const form = new FormData();
+  for (const [input] of (await (await get("/login")).text()).matchAll(/<input[^>]+type="hidden"[^>]*>/g)) {
+    const read = (name: string) =>
+      (input.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+    form.append(read("name"), read("value"));
+  }
+  form.set("email", email);
+  form.set("password", password);
+  const response = await fetch(`${site}/login`, { method: "POST", body: form, redirect: "manual" });
+  const kept = response.headers.getSetCookie().filter((cookie) => !/=;|Max-Age=0/i.test(cookie));
+  return { response, kept };
+}
+
+test("signing in gives a cookie that scripts cannot read, and signing out ends it", async () => {
+  const { response, kept } = await signIn(staffLogin.email, staffLogin.password);
+  expect(response.headers.get("location")).toContain("/dashboard");
+  expect(kept.length).toBeGreaterThan(0);
+  for (const cookie of kept) {
+    expect(cookie).toMatch(/; HttpOnly/i);
+    expect(cookie).toMatch(/; Secure/i);
+    expect(cookie).toMatch(/; SameSite=lax/i);
+  }
+
+  const { client, email, password } = await signedIn("leaver", { staff: true });
+  const cookies = await cookiesOf(client);
+  expect((await get("/dashboard", cookies)).status).toBe(200);
+  await client.auth.signOut({ scope: "local" });
+  const after = await get("/dashboard", cookies);
+  expect(after.status).toBe(307);
+  expect(await after.text()).not.toContain(`site-${run}`);
+
+  // Wrong passwords and accounts that are not staff get the same answer and no session.
+  const outsider = await signedIn("not-staff");
+  for (const [name, secret] of [
+    [email, `${password}x`],
+    [outsider.email, outsider.password],
+  ]) {
+    const refused = await signIn(name, secret);
+    expect(refused.kept).toEqual([]);
+    expect(await refused.response.text()).toContain("Wrong email or password.");
+  }
+});
+
+test("other sites cannot frame any page", async () => {
+  for (const path of ["/login", "/form", "/edit", `/c/${"x".repeat(22)}`]) {
+    const { headers } = await get(path);
+    expect(headers.get("content-security-policy"), path).toContain("frame-ancestors 'none'");
+    expect(headers.get("x-content-type-options"), path).toBe("nosniff");
+    expect(headers.get("x-powered-by"), path).toBeNull();
+  }
 });

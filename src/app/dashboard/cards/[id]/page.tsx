@@ -24,18 +24,21 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
   if (!z.uuid().safeParse(id).success) notFound();
 
   const supabase = await createClient();
-  const { data: card, error } = await supabase
-    .from("cards")
-    .select(
-      `id, order_reference, customer_contact, status, deactivated_at, form_token_hash, edit_token_hash,
-      public_slug, scan_count, last_scanned_at,
-      versions:card_versions!card_versions_card_id_fkey(id, version_no, review_state, rejection_note,
-        recipient_name, sender_name, message, occasion, occasion_date, template_id, font_id,
-        consent_at, updated_at)`,
-    )
-    .eq("id", id)
-    .order("version_no", { referencedTable: "versions", ascending: false })
-    .maybeSingle();
+  const [{ data: card, error }, suggestions] = await Promise.all([
+    supabase
+      .from("cards")
+      .select(
+        `id, order_reference, customer_contact, status, deactivated_at, form_token_hash, edit_token_hash,
+        public_slug, scan_count, last_scanned_at,
+        versions:card_versions!card_versions_card_id_fkey(id, version_no, review_state, rejection_note,
+          recipient_name, sender_name, message, occasion, occasion_date, template_id, font_id,
+          consent_at, updated_at)`,
+      )
+      .eq("id", id)
+      .order("version_no", { referencedTable: "versions", ascending: false })
+      .maybeSingle(),
+    listSuggestions(supabase),
+  ]);
   if (error) throw new Error("Could not load the card", { cause: error });
   if (!card) notFound();
 
@@ -96,7 +99,7 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
               customer_contact: card.customer_contact ?? "",
             }}
             initialUpdatedAt={draft.updated_at}
-            suggestions={await listSuggestions(supabase)}
+            suggestions={suggestions}
             saveLabel="Save draft"
             consentLabel="The customer read this notice and agreed."
             save={saveDraft.bind(null, card.id, false)}
@@ -121,7 +124,7 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
             key={shown?.id} // A new version starts with the editor and note closed.
             waiting={waiting}
             live={live}
-            suggestions={await listSuggestions(supabase)}
+            suggestions={suggestions}
           />
           <div className="mt-8">
             {live && (

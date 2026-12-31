@@ -1,6 +1,7 @@
 // Checks the real access rules against the local Supabase stack (npm run db:start).
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   anon,
@@ -8,9 +9,11 @@ import {
   complete,
   newCard,
   newVersion,
+  publishableKey,
   run,
   service,
   signedIn,
+  url,
 } from "./local-supabase";
 
 const tables = ["profiles", "cards", "card_versions", "message_suggestions", "brand_settings"];
@@ -46,6 +49,49 @@ describe("who can read", () => {
     const { data, error } = await staff.from(table).select("*");
     expect(error).toBeNull();
     expect(data!.length).toBeGreaterThan(0);
+  });
+});
+
+describe("when staff access ends", () => {
+  const canRead = async (client: SupabaseClient) => {
+    const { data, error } = await client.from("cards").select("id").eq("id", cardId);
+    if (error) throw error;
+    return data.length === 1;
+  };
+  /** The access token by itself, as a thief would have it: nothing refreshes or clears it. */
+  const tokenOnly = async (client: SupabaseClient) => {
+    const { data } = await client.auth.getSession();
+    return createClient(url, publishableKey, {
+      accessToken: async () => data.session!.access_token,
+    });
+  };
+
+  test("signing out stops the old access token at once, in functions too", async () => {
+    const { client } = await signedIn("leaving", { staff: true });
+    const stolen = await tokenOnly(client);
+    expect(await canRead(stolen)).toBe(true);
+    await client.auth.signOut({ scope: "local" });
+    expect(await canRead(stolen)).toBe(false);
+    const { error } = await stolen.rpc("new_form_link", { p_card_id: cardId });
+    expect(error?.code).toBe("42501");
+  });
+
+  test("a banned account loses access at once", async () => {
+    const { client, id } = await signedIn("banned", { staff: true });
+    const stolen = await tokenOnly(client);
+    expect(await canRead(stolen)).toBe(true);
+    const { error } = await service.auth.admin.updateUserById(id, { ban_duration: "24h" });
+    expect(error).toBeNull();
+    expect(await canRead(stolen)).toBe(false);
+  });
+
+  test("a session ends after 7 days", async () => {
+    const { client, id } = await signedIn("old", { staff: true });
+    execFileSync("docker", [
+      "exec", "supabase_db_flowerista", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+      `update auth.sessions set created_at = now() - interval '8 days' where user_id = '${id}'`,
+    ]);
+    expect(await canRead(client)).toBe(false);
   });
 });
 

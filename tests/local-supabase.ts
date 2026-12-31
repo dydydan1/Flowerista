@@ -35,7 +35,7 @@ export async function signedIn(name: string, { staff = false } = {}) {
   const client = createClient(url, publishableKey, options);
   const signIn = await client.auth.signInWithPassword({ email, password });
   if (signIn.error) throw signIn.error;
-  return { client, id };
+  return { client, id, email, password };
 }
 
 export async function newCard(suffix: string, fields: object = {}) {
