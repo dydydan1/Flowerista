@@ -1,11 +1,8 @@
 // Clients for the local Supabase stack (npm run db:start). Never a hosted project.
-import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
-const status = JSON.parse(
-  execSync("npx supabase status -o json", { stdio: ["ignore", "pipe", "ignore"] }).toString(),
-);
+const status = JSON.parse(process.env.LOCAL_SUPABASE!); // set by global-setup.ts
 const url: string = status.API_URL;
 if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
   throw new Error("These tests write data, so they only run against local Supabase");

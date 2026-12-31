@@ -46,11 +46,12 @@ export function CardEditor({
   suggestions: Suggestion[];
   /** Shows the order fields. */
   staff?: boolean;
-  saveLabel: string;
+  saveLabel?: string;
   /** Leave out when consent was already given, to hide the privacy notice. */
   consentLabel?: string;
-  save: Save;
-  /** Saves like save, but refuses an unfinished card. Leave out to hide the review step. */
+  /** Leave out to allow only a complete, confirmed card. */
+  save?: Save;
+  /** Runs before the final preview and refuses an unfinished card. Leave out to hide that step. */
   check?: Save;
   submit?: Save;
 }) {
@@ -191,7 +192,7 @@ export function CardEditor({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        run(save);
+        if (save) run(save);
       }}
       className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_24rem]"
     >
@@ -401,9 +402,11 @@ export function CardEditor({
               Preview and confirm
             </button>
           )}
-          <button disabled={pending} className={check ? secondaryButton : primaryButton}>
-            {pending ? "Saving…" : saveLabel}
-          </button>
+          {save && (
+            <button disabled={pending} className={check ? secondaryButton : primaryButton}>
+              {pending ? "Saving…" : saveLabel}
+            </button>
+          )}
         </div>
         {status}
       </div>

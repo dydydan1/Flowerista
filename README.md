@@ -42,8 +42,13 @@ never rename the Vercel project or change `SITE_URL` after the first print.
 | --- | --- |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Route types and TypeScript |
-| `npm test` | Access rules, card list, drafts, form links, review and public cards, against local Supabase |
+| `npm test` | Access rules, card list, drafts, form links, edit links, review and public cards, against local Supabase |
 | `npm run build` | Production build |
 
 After pulling a new migration, run `npx supabase migration up`. It keeps your local data.
 `npm run db:reset` rebuilds the local database from the migrations and deletes all local data.
+
+## Old drafts
+
+A database job (`delete-old-drafts`, through `pg_cron`) runs daily at 3:17 AM Manila time. It
+deletes drafts, including rejected cards that went back to Draft, 30 days after their last change.

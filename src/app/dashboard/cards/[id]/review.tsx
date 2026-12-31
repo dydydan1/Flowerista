@@ -1,35 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { CardEditor } from "@/components/card-editor";
 import { CardView } from "@/components/card-view";
 import { field, primaryButton, secondaryButton } from "@/components/ui";
-import type { ContentValues, SaveResult, Suggestion } from "@/lib/card-content";
+import type { ContentValues, Suggestion } from "@/lib/card-content";
 import { STATUS_LABELS, type CardStatus } from "@/lib/cards";
 import { approveVersion, moveCard, rejectVersion, reviseVersion } from "../actions";
+import { useAction } from "./use-action";
 
 export type ReviewVersion = { id: string; content: ContentValues };
 
 const STEPS: CardStatus[] = ["approved", "ready_to_print", "printed", "completed"];
-
-function useAction() {
-  const [message, setMessage] = useState<string>();
-  const [pending, startTransition] = useTransition();
-  const run = (action: () => Promise<SaveResult>) =>
-    startTransition(async () => {
-      try {
-        setMessage((await action()).message);
-      } catch {
-        setMessage("Could not reach the server. Check your connection, then try again.");
-      }
-    });
-  const error = (
-    <p role="alert" className="text-sm text-red-700 empty:hidden">
-      {!pending && message}
-    </p>
-  );
-  return { run, pending, error };
-}
 
 /** Shows the version waiting for review next to the live one, or only the live one. */
 export function Review({
@@ -111,7 +93,7 @@ export function Review({
           </label>
           <p className="text-sm text-stone-600">
             {live
-              ? "The approved version stays in use. Only staff see this note."
+              ? "The approved version stays in use. The customer sees this note if they open their edit link."
               : "The card goes back to Draft. The customer sees this note when they open their form link again."}
           </p>
           <div className="flex flex-wrap gap-3">

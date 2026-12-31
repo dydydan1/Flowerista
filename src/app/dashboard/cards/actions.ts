@@ -82,7 +82,7 @@ export async function submitCard(
 }
 
 async function review(
-  name: "approve_version" | "reject_version" | "revise_version" | "move_card",
+  name: "approve_version" | "reject_version" | "revise_version" | "move_card" | "set_card_active",
   args: object,
 ): Promise<SaveResult> {
   const supabase = await createClient();
@@ -122,13 +122,27 @@ export async function moveCard(
   return review("move_card", { p_card_id: cardId, p_from: from, p_to: to });
 }
 
+export async function setCardActive(cardId: string, active: boolean): Promise<SaveResult> {
+  await requireStaff();
+  return review("set_card_active", { p_card_id: cardId, p_active: active });
+}
+
 export type LinkState = { token?: string; error?: string };
 
-export async function createFormLink(cardId: string): Promise<LinkState> {
+async function createLink(name: "new_form_link" | "new_edit_link", cardId: string): Promise<LinkState> {
   await requireStaff();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("new_form_link", { p_card_id: cardId });
+  const { data, error } = await supabase.rpc(name, { p_card_id: cardId });
   if (error) return { error: "Could not make a link. Reload the page and try again." };
   revalidatePath(`/dashboard/cards/${cardId}`);
   return { token: data };
+}
+
+export async function createFormLink(cardId: string) {
+  return createLink("new_form_link", cardId);
+}
+
+/** Also how staff recover a lost link: only its hash is stored, so a new one replaces it. */
+export async function createEditLink(cardId: string) {
+  return createLink("new_edit_link", cardId);
 }

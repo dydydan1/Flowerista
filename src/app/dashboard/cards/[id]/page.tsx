@@ -11,8 +11,9 @@ import { cardUrl } from "@/lib/site-url";
 import { listSuggestions } from "@/lib/suggestions";
 import { createClient } from "@/lib/supabase/server";
 import { saveDraft, submitCard } from "../actions";
+import { CardActive } from "./card-active";
 import { CardQr } from "./card-qr";
-import { FormLink } from "./form-link";
+import { PrivateLink } from "./private-link";
 import { Review, StatusSteps, type ReviewVersion } from "./review";
 
 export const metadata: Metadata = { title: "Card" };
@@ -26,7 +27,7 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
   const { data: card, error } = await supabase
     .from("cards")
     .select(
-      `id, order_reference, customer_contact, status, deactivated_at, form_token_hash,
+      `id, order_reference, customer_contact, status, deactivated_at, form_token_hash, edit_token_hash,
       public_slug, scan_count, last_scanned_at,
       versions:card_versions!card_versions_card_id_fkey(id, version_no, review_state, rejection_note,
         recipient_name, sender_name, message, occasion, occasion_date, template_id, font_id,
@@ -59,7 +60,10 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
       </Link>
       <h1 className="mt-3 text-2xl font-semibold break-words">{card.order_reference}</h1>
       <div className="mt-1 mb-6 space-y-1 break-words text-stone-600">
-        <p>{STATUS_LABELS[status]}</p>
+        <p>
+          {STATUS_LABELS[status]}
+          {waiting && live && ", with an edit waiting for review"}
+        </p>
         {card.customer_contact && status !== "draft" && <p>Contact: {card.customer_contact}</p>}
       </div>
       {showRejection && (
@@ -73,14 +77,17 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
         </div>
       )}
       {status === "deactivated" ? (
-        shown && (
-          <div className="max-w-md">
-            <CardView {...shown.content} />
-          </div>
-        )
+        <>
+          <CardActive cardId={card.id} active={false} />
+          {shown && (
+            <div className="max-w-md">
+              <CardView {...shown.content} />
+            </div>
+          )}
+        </>
       ) : draft ? (
         <>
-          <FormLink cardId={card.id} hasLink={card.form_token_hash !== null} />
+          <PrivateLink kind="form" cardId={card.id} hasLink={card.form_token_hash !== null} />
           <CardEditor
             staff
             initial={{
@@ -116,6 +123,12 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
             live={live}
             suggestions={await listSuggestions(supabase)}
           />
+          <div className="mt-8">
+            {live && (
+              <PrivateLink kind="edit" cardId={card.id} hasLink={card.edit_token_hash !== null} />
+            )}
+            <CardActive cardId={card.id} active />
+          </div>
         </>
       )}
     </>
