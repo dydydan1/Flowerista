@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
 
   return (
     <>
-      <header className="border-b border-stone-200 bg-white">
+      <header className="border-b border-stone-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/dashboard" className="max-w-full truncate text-lg font-semibold">
             {brand?.brand_name ?? "Flowerista"}
@@ -25,7 +25,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
           </form>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-5xl px-4 py-8 print:p-0">{children}</main>
     </>
   );
 }

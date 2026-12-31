@@ -102,6 +102,7 @@ export default async function CardPage({ params }: PageProps<"/dashboard/cards/[
           {live && (
             <>
               <CardQr
+                cardId={card.id}
                 url={cardUrl(card.public_slug)}
                 scanCount={card.scan_count}
                 lastScannedAt={card.last_scanned_at}

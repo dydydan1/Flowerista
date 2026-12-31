@@ -1,11 +1,16 @@
+import Link from "next/link";
+import { LocalAddressWarning } from "@/components/local-address-warning";
 import { QrCode } from "@/components/qr-code";
+import { primaryButton, secondaryButton } from "@/components/ui";
 import { formatDateTime } from "@/lib/cards";
 
 export function CardQr({
+  cardId,
   url,
   scanCount,
   lastScannedAt,
 }: {
+  cardId: string;
   url: string;
   scanCount: number;
   lastScannedAt: string | null;
@@ -38,11 +43,15 @@ export function CardQr({
             </dd>
           </div>
         </dl>
-        {new URL(url).hostname === "localhost" && (
-          <p className="mt-3 text-sm text-amber-800">
-            Do not print this one. It opens only on this computer until the app is online.
-          </p>
-        )}
+        <div className="my-4 flex flex-wrap gap-3">
+          <Link href={`/dashboard/cards/${cardId}/print`} className={primaryButton}>
+            Print or reprint
+          </Link>
+          <a href={`/dashboard/cards/${cardId}/qr`} download className={secondaryButton}>
+            Download QR
+          </a>
+        </div>
+        <LocalAddressWarning url={url} />
       </div>
     </section>
   );
