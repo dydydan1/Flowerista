@@ -1,3 +1,4 @@
+import { Petals } from "@/components/blossom";
 import { OCCASION_LABELS, type Occasion } from "@/lib/cards";
 import {
   DEFAULT_FONT,
@@ -8,15 +9,11 @@ import {
 } from "@/lib/card-design";
 import { FONT_CLASSES } from "@/lib/card-fonts";
 
-const PETALS = [0, 72, 144, 216, 288];
-
 function Blossom({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 100 100" aria-hidden className={`absolute ${className}`}>
       <g fill="currentColor">
-        {PETALS.map((angle) => (
-          <ellipse key={angle} cx="50" cy="26" rx="15" ry="22" transform={`rotate(${angle} 50 50)`} />
-        ))}
+        <Petals />
       </g>
       <circle cx="50" cy="50" r="8" className="fill-(--card-bg)" />
     </svg>

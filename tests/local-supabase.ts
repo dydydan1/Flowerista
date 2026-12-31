@@ -3,14 +3,15 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const status = JSON.parse(process.env.LOCAL_SUPABASE!); // set by global-setup.ts
-const url: string = status.API_URL;
+export const url: string = status.API_URL;
+export const publishableKey: string = status.PUBLISHABLE_KEY;
 if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
   throw new Error("These tests write data, so they only run against local Supabase");
 }
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 export const service = createClient(url, status.SECRET_KEY, options);
-export const anon = createClient(url, status.PUBLISHABLE_KEY, options);
+export const anon = createClient(url, publishableKey, options);
 
 /** Marks everything this test file creates, so cleanUp removes only that. */
 export const run = randomUUID();
@@ -31,7 +32,7 @@ export async function signedIn(name: string, { staff = false } = {}) {
     const profile = await service.from("profiles").insert({ id, display_name: "Test" });
     if (profile.error) throw profile.error;
   }
-  const client = createClient(url, status.PUBLISHABLE_KEY, options);
+  const client = createClient(url, publishableKey, options);
   const signIn = await client.auth.signInWithPassword({ email, password });
   if (signIn.error) throw signIn.error;
   return { client, id };

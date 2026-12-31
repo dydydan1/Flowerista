@@ -14,3 +14,6 @@ export const FONT_CLASSES: Record<FontId, string> = {
   dancing: `${dancing.className} text-2xl leading-9`,
   playfair: `${playfair.className} text-lg leading-8`,
 };
+
+/** For the printed sticker, which sets its own size. */
+export const SCRIPT_FONT = dancing.className;
