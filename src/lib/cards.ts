@@ -63,7 +63,9 @@ export async function listCards(
     .from("cards")
     .select(status === "pending_review" ? `${COLUMNS}, pending:${VERSIONS}!inner(id)` : COLUMNS)
     .order("version_no", { referencedTable: "versions", ascending: false })
-    .limit(1, { referencedTable: "versions" });
+    .limit(1, { referencedTable: "versions" })
+    // Old and refused versions must not name the card in the list.
+    .in("versions.review_state", ["draft", "pending", "approved"]);
 
   if (status === "deactivated") query = query.not("deactivated_at", "is", null);
   else if (status) query = query.is("deactivated_at", null);

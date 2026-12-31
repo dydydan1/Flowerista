@@ -14,7 +14,7 @@ export function FormLink({ cardId, hasLink }: { cardId: string; hasLink: boolean
   const link = state.token && `${window.location.origin}/form#${state.token}`;
 
   return (
-    <section className="mt-6 max-w-xl rounded-lg border border-stone-200 bg-white p-4">
+    <section className="mb-8 max-w-xl rounded-lg border border-stone-200 bg-white p-4">
       <h2 className="font-semibold">Customer form link</h2>
       {link ? (
         <>

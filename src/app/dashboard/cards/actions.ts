@@ -2,78 +2,124 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
+import type { CardStatus } from "@/lib/cards";
+import type { CardValues, SaveResult } from "@/lib/card-content";
 import {
+  completeSchema,
   contentSchema,
+  fieldErrors,
+  noteSchema,
   orderSchema,
-  readContent,
-  readOrder,
-  saveErrorMessage,
-  type ContentValues,
-  type FieldErrors,
-  type OrderValues,
-} from "@/lib/card-content";
+  saveError,
+} from "@/lib/card-schema";
 import { createClient } from "@/lib/supabase/server";
 
-export type DraftState = {
-  values: ContentValues & OrderValues;
-  updatedAt?: string;
-  errors?: FieldErrors;
-  message?: string;
-  saved?: boolean;
-};
-
-/** Creates the card when cardId is null, otherwise saves its draft. */
-export async function saveDraft(
-  cardId: string | null,
-  previous: DraftState,
-  formData: FormData,
-): Promise<DraftState> {
-  await requireStaff();
-  const values = { ...readContent(formData), ...readOrder(formData) };
-  const state = { values, updatedAt: previous.updatedAt };
-
-  const content = contentSchema.safeParse(values);
+function parse(values: CardValues, schema: typeof contentSchema) {
+  const content = schema.safeParse(values);
   const order = orderSchema.safeParse(values);
   if (!content.success || !order.success) {
-    return {
-      ...state,
-      errors: {
-        ...(content.error && z.flattenError(content.error).fieldErrors),
-        ...(order.error && z.flattenError(order.error).fieldErrors),
-      },
-    };
+    return { invalid: fieldErrors(content.error, order.error) };
   }
-
-  const supabase = await createClient();
-  const args = {
-    p_order_reference: order.data.order_reference,
-    p_customer_contact: order.data.customer_contact,
-    p_content: content.data,
-  };
-  const { data, error } = cardId
-    ? await supabase.rpc("save_card_draft", {
-        ...args,
-        p_card_id: cardId,
-        p_expected: previous.updatedAt,
-      })
-    : await supabase.rpc("create_card", args);
-  if (error) {
-    const message = saveErrorMessage(error);
-    return error.code === "23505"
-      ? { ...state, errors: { order_reference: [message] } }
-      : { ...state, message };
-  }
-
-  revalidatePath("/dashboard", "layout");
-  if (!cardId) redirect(`/dashboard/cards/${data}`);
   return {
-    values: { ...content.data, ...order.data },
-    updatedAt: data,
-    message: "Draft saved.",
-    saved: true,
+    args: {
+      p_order_reference: order.data.order_reference,
+      p_customer_contact: order.data.customer_contact,
+      p_content: content.data,
+    },
   };
+}
+
+export async function createCard(values: CardValues): Promise<SaveResult> {
+  await requireStaff();
+  const { args, invalid } = parse(values, contentSchema);
+  if (!args) return invalid;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_card", args);
+  if (error) return saveError(error);
+  revalidatePath("/dashboard");
+  redirect(`/dashboard/cards/${data}`);
+}
+
+/** complete refuses an unfinished card, for the step before confirming. */
+export async function saveDraft(
+  cardId: string,
+  complete: boolean,
+  values: CardValues,
+  updatedAt: string | undefined,
+): Promise<SaveResult> {
+  await requireStaff();
+  const { args, invalid } = parse(values, complete ? completeSchema : contentSchema);
+  if (!args) return invalid;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_card_draft", {
+    ...args,
+    p_card_id: cardId,
+    p_expected: updatedAt,
+  });
+  if (error) return saveError(error);
+  revalidatePath("/dashboard", "layout");
+  return { updatedAt: data, message: "Draft saved." };
+}
+
+export async function submitCard(
+  cardId: string,
+  values: CardValues,
+  updatedAt: string | undefined,
+): Promise<SaveResult> {
+  await requireStaff();
+  const { args, invalid } = parse(values, completeSchema);
+  if (!args) return invalid;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_card", {
+    ...args,
+    p_card_id: cardId,
+    p_expected: updatedAt,
+  });
+  if (error) return saveError(error);
+  revalidatePath("/dashboard", "layout");
+  return { updatedAt };
+}
+
+async function review(
+  name: "approve_version" | "reject_version" | "revise_version" | "move_card",
+  args: object,
+): Promise<SaveResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(name, args);
+  if (error) return saveError(error);
+  revalidatePath("/dashboard", "layout");
+  return {};
+}
+
+export async function approveVersion(versionId: string): Promise<SaveResult> {
+  await requireStaff();
+  return review("approve_version", { p_version_id: versionId });
+}
+
+export async function rejectVersion(versionId: string, note: string): Promise<SaveResult> {
+  await requireStaff();
+  const parsed = noteSchema.safeParse(note);
+  if (!parsed.success) return { message: parsed.error.issues[0].message };
+  return review("reject_version", { p_version_id: versionId, p_note: parsed.data });
+}
+
+/** Corrects a version waiting for review, or starts an edit of an approved one. */
+export async function reviseVersion(versionId: string, values: CardValues): Promise<SaveResult> {
+  await requireStaff();
+  // Consent was given with the version being revised.
+  const content = completeSchema.safeParse({ ...values, consent: true });
+  if (!content.success) return fieldErrors(content.error);
+  return review("revise_version", { p_version_id: versionId, p_content: content.data });
+}
+
+export async function moveCard(
+  cardId: string,
+  from: CardStatus,
+  to: CardStatus,
+): Promise<SaveResult> {
+  await requireStaff();
+  return review("move_card", { p_card_id: cardId, p_from: from, p_to: to });
 }
 
 export type LinkState = { token?: string; error?: string };

@@ -13,6 +13,8 @@ const content = {
   message: "Hello\n🌷",
   occasion: "birthday",
   occasion_date: "2027-02-14",
+  template_id: "garden",
+  font_id: "lora",
   consent: true,
 };
 
@@ -108,15 +110,16 @@ describe("customer form link", () => {
     const { id, token } = await cardWithLink("link");
     expect(token).toMatch(/^[\w-]{43}$/);
     const form = await open(token);
-    expect(form).toMatchObject({ order_reference: `link-${run}`, message: null, consent: false });
+    expect(form).toMatchObject({ order_reference: `link-${run}`, message: null });
     expect(JSON.stringify(form)).not.toContain("0917");
+    expect(form.suggestions).toHaveLength(18);
 
     const saved = await save(token, content, form.updated_at);
     expect(saved.error).toBeNull();
     expect(await open(token)).toMatchObject({
       message: "Hello\n🌷",
       occasion_date: "2027-02-14",
-      consent: true,
+      template_id: "garden",
       updated_at: saved.data,
     });
     expect((await save(token, content, form.updated_at)).error?.message).toBe("stale_draft");
@@ -161,5 +164,71 @@ describe("customer form link", () => {
     const { token } = await cardWithLink("guess");
     const hash = createHash("sha256").update(token).digest("hex");
     for (const wrong of ["", "x".repeat(43), hash]) expect(await open(wrong)).toBeNull();
+  });
+});
+
+describe("sending to review", () => {
+  const versions = async (id: string) =>
+    (await service.from("card_versions").select("*").eq("card_id", id)).data!;
+  const status = async (id: string) =>
+    (await service.from("cards").select("status").eq("id", id).single()).data!.status;
+
+  test("a customer's confirmed card goes to review and closes the link", async () => {
+    const { id, token } = await cardWithLink("send");
+    const { updated_at } = await open(token);
+    const send = (p_expected: string) =>
+      anon.rpc("submit_form", { p_token: token, p_content: content, p_expected });
+
+    expect((await send(updated_at)).error).toBeNull();
+    expect(await status(id)).toBe("pending_review");
+    expect(await versions(id)).toMatchObject([
+      { review_state: "pending", message: "Hello\n🌷", submitted_by: null },
+    ]);
+    expect(await open(token)).toBeNull();
+    expect((await send(updated_at)).error?.message).toBe("not_editable");
+  });
+
+  test("an unfinished card is refused and nothing changes", async () => {
+    const { id, token } = await cardWithLink("unfinished");
+    const { updated_at } = await open(token);
+    for (const missing of ["recipient_name", "message", "occasion", "template_id", "font_id"]) {
+      const { error } = await anon.rpc("submit_form", {
+        p_token: token,
+        p_content: { ...content, [missing]: "" },
+        p_expected: updated_at,
+      });
+      expect(error?.code, missing).toBe("23514");
+    }
+    expect(await status(id)).toBe("draft");
+    expect((await open(token)).recipient_name).toBeNull();
+  });
+
+  test("staff can submit for a customer, and only staff", async () => {
+    const { data: id } = await create("bystaff", content);
+    const [{ updated_at }] = await versions(id);
+    const submit = (client: SupabaseClient) =>
+      client.rpc("submit_card", {
+        p_card_id: id,
+        p_order_reference: `bystaff-${run}`,
+        p_customer_contact: "",
+        p_content: content,
+        p_expected: updated_at,
+      });
+    expect((await submit(anon)).error?.code).toBe("42501");
+    expect((await submit(outsider)).error?.code).toBe("42501");
+    expect((await submit(staff)).error).toBeNull();
+    expect(await versions(id)).toMatchObject([{ review_state: "pending", submitted_by: staffId }]);
+  });
+
+  test("a card someone else changed cannot be submitted from an old copy", async () => {
+    const { token } = await cardWithLink("oldcopy");
+    const { updated_at } = await open(token);
+    await save(token, content, updated_at);
+    const { error } = await anon.rpc("submit_form", {
+      p_token: token,
+      p_content: content,
+      p_expected: updated_at,
+    });
+    expect(error?.message).toBe("stale_draft");
   });
 });

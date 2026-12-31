@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { contentSchema, EMPTY_CONTENT, orderSchema } from "@/lib/card-content";
+import { EMPTY_CONTENT } from "@/lib/card-content";
+import { completeSchema, contentSchema, fieldErrors, orderSchema } from "@/lib/card-schema";
 
 const parse = (change: object) =>
   contentSchema.safeParse({ ...EMPTY_CONTENT, consent: true, ...change });
@@ -19,10 +20,21 @@ test("an empty draft needs no consent, but any name or message does", () => {
   expect(parse({ consent: false, sender_name: "Ben" }).error?.issues[0].path).toEqual(["consent"]);
 });
 
-test("rejects unknown occasions and impossible dates", () => {
+test("rejects unknown choices, impossible dates and wrong types", () => {
   expect(parse({ occasion: "toString" }).success).toBe(false);
+  expect(parse({ template_id: "toString" }).success).toBe(false);
+  expect(parse({ font_id: "" }).success).toBe(false);
   expect(parse({ occasion_date: "2027-02-30" }).success).toBe(false);
+  expect(parse({ message: { text: "x" } }).success).toBe(false);
   expect(parse({ occasion_date: "2027-02-14" }).success).toBe(true);
+});
+
+test("a card going to review needs a recipient, message and occasion", () => {
+  const { error } = completeSchema.safeParse({ ...EMPTY_CONTENT, message: " \n ", consent: true });
+  expect(Object.keys(fieldErrors(error).errors!)).toEqual(["recipient_name", "message", "occasion"]);
+  const full = { ...EMPTY_CONTENT, recipient_name: "Ana", message: "Hi", occasion: "other" };
+  expect(completeSchema.safeParse({ ...full, consent: true }).success).toBe(true);
+  expect(completeSchema.safeParse(full).success).toBe(false);
 });
 
 test("an order reference is required", () => {

@@ -36,7 +36,7 @@ To remove access, delete that `profiles` row.
 | --- | --- |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Route types and TypeScript |
-| `npm test` | Access rules, card list, drafts and form links, against local Supabase |
+| `npm test` | Access rules, card list, drafts, form links and review, against local Supabase |
 | `npm run build` | Production build |
 
 After pulling a new migration, run `npx supabase migration up`. It keeps your local data.

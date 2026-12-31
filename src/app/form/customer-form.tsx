@@ -1,9 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
-import { CardFields } from "@/components/card-fields";
-import { primaryButton } from "@/components/ui";
-import { openForm, saveForm, type OpenedForm } from "./actions";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { CardEditor } from "@/components/card-editor";
+import { openForm, saveForm, submitForm, type OpenedForm } from "./actions";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -57,28 +56,44 @@ function Editor({
   token: string;
   form: Extract<OpenedForm, { status: "open" }>;
 }) {
-  const [state, action, pending] = useActionState(saveForm.bind(null, token), {
-    values: form.values,
-    updatedAt: form.updatedAt,
-  });
+  const [sent, setSent] = useState(false);
+
+  if (sent) {
+    return (
+      <div role="status">
+        <h1 className="text-2xl font-semibold">Thank you! Your card was sent.</h1>
+        <p className="mt-2 text-stone-600">
+          The flower shop will review it and print it for your order. To change something, message
+          the shop.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <>
       <h1 className="text-2xl font-semibold">Write your flower card</h1>
-      <p className="mt-2 break-words text-stone-600">Order {form.orderReference}</p>
-      <form action={action} className="mt-6 space-y-5">
-        <CardFields
-          values={state.values}
-          errors={state.errors}
-          consentLabel="I read this notice and agree."
-        />
-        <button disabled={pending} className={`w-full ${primaryButton}`}>
-          {pending ? "Saving…" : "Save"}
-        </button>
-        <p role="status" className={`text-sm ${state.saved ? "text-emerald-800" : "text-red-700"}`}>
-          {!pending && (state.errors ? "Please fix the fields marked above." : state.message)}
-        </p>
-      </form>
+      <p className="mt-2 mb-6 break-words text-stone-600">Order {form.orderReference}</p>
+      {form.note && (
+        <div className="mb-6 rounded-md border border-amber-300 bg-amber-50 p-4">
+          <p className="font-medium">The shop asked for a change</p>
+          <p className="mt-1 break-words whitespace-pre-wrap">{form.note}</p>
+        </div>
+      )}
+      <CardEditor
+        initial={{ ...form.values, order_reference: "", customer_contact: "" }}
+        initialUpdatedAt={form.updatedAt}
+        suggestions={form.suggestions}
+        saveLabel="Save for later"
+        consentLabel="I read this notice and agree."
+        save={saveForm.bind(null, token, false)}
+        check={saveForm.bind(null, token, true)}
+        submit={async (values, updatedAt) => {
+          const result = await submitForm(token, values, updatedAt);
+          if (result.updatedAt) setSent(true);
+          return result;
+        }}
+      />
     </>
   );
 }
