@@ -25,6 +25,8 @@ export default async function PrintPage({ params }: PageProps<"/dashboard/cards/
     <>
       {/* In the page, not a stylesheet, so other pages keep their normal paper size. */}
       <style>{"@page { size: 2in 2in; margin: 0 }"}</style>
+      {/* Netlify's free plan floats a badge over every page; keep it off the paper only. */}
+      <style>{"@media print { body > iframe { display: none !important } }"}</style>
       <div className="print:hidden">
         <Link
           href={`/dashboard/cards/${id}`}
