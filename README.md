@@ -40,9 +40,9 @@ Staff sign in again after 7 days. The limit is in `private.is_staff()`.
 
 ## QR codes
 
-Each QR code opens `/c/<slug>` at the site's address: `SITE_URL` if set, else the Vercel project's
-production address, else `http://localhost:3000`. Printed codes keep that address forever, so
-never rename the Vercel project or change `SITE_URL` after the first print.
+Each QR code opens `/c/<slug>` at the site's address: `SITE_URL` if set, else
+`http://localhost:3000`. Printed codes keep that address forever, so never rename the Netlify
+project or change `SITE_URL` after the first print.
 
 ## Checks
 

@@ -100,13 +100,10 @@ test("an unapproved card cannot be scanned", async () => {
   expect((await row(card.id)).scan_count).toBe(0);
 });
 
-test("the QR address prefers SITE_URL, then the Vercel production address", async () => {
+test("the QR address is SITE_URL, or this computer when it is not set", async () => {
   const { cardUrl } = await import("@/lib/site-url");
   vi.stubEnv("SITE_URL", "");
-  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
   expect(cardUrl("a-_b")).toBe("http://localhost:3000/c/a-_b");
-  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "flowerista.vercel.app");
-  expect(cardUrl("a-_b")).toBe("https://flowerista.vercel.app/c/a-_b");
   vi.stubEnv("SITE_URL", "https://cards.example.com");
   expect(cardUrl("a-_b")).toBe("https://cards.example.com/c/a-_b");
   vi.unstubAllEnvs();
